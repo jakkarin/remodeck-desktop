@@ -1,4 +1,4 @@
-import { bridgeGitEnv } from './sshCommand'
+import { bridgeGitEnv, type BridgeRepo } from './sshCommand'
 
 export type LocalTerminalOptions = {
   bashPath: string
@@ -6,6 +6,7 @@ export type LocalTerminalOptions = {
   token: string
   path: string
   homeDir: string
+  repo: BridgeRepo
 }
 
 /** Interactive bash in the repo on this computer; git reaches GitHub through the bridge on 127.0.0.1. */
@@ -24,7 +25,7 @@ export function buildLocalTerminal(o: LocalTerminalOptions): {
     cwd,
     env: {
       ...(process.env as Record<string, string>),
-      ...bridgeGitEnv(`http://127.0.0.1:${o.bridgePort}/s/${o.token}/`)
+      ...bridgeGitEnv(`http://127.0.0.1:${o.bridgePort}/s/${o.token}/`, o.repo)
     }
   }
 }

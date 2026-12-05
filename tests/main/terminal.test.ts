@@ -115,7 +115,8 @@ describe('buildTerminalSshArgs', () => {
         rport: 30000,
         bridgePort: 4242,
         token: 'tok',
-        path: '~/repos/api'
+        path: '~/repos/api',
+        repo: { owner: 'o', name: 'api' }
       })
     ).toEqual([
       '-t',
@@ -124,13 +125,19 @@ describe('buildTerminalSshArgs', () => {
       '-R',
       '127.0.0.1:30000:127.0.0.1:4242',
       'box1',
-      `cd "$HOME"/'repos/api' && export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0='url.http://127.0.0.1:30000/s/tok/.insteadOf' GIT_CONFIG_VALUE_0='https://github.com/' GIT_CONFIG_KEY_1='url.http://127.0.0.1:30000/s/tok/.insteadOf' GIT_CONFIG_VALUE_1='git@github.com:' GIT_CONFIG_KEY_2='url.http://127.0.0.1:30000/s/tok/.insteadOf' GIT_CONFIG_VALUE_2='ssh://git@github.com/' && exec "$SHELL" -l`
+      `cd "$HOME"/'repos/api' && export GIT_CONFIG_COUNT='3' GIT_CONFIG_KEY_0='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_0='https://github.com/o/api' GIT_CONFIG_KEY_1='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_1='git@github.com:o/api' GIT_CONFIG_KEY_2='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_2='ssh://git@github.com/o/api' && exec "$SHELL" -l`
     ])
   })
 })
 
 describe('buildLocalTerminal', () => {
-  const base = { bashPath: 'B', bridgePort: 4000, token: 'tok', homeDir: 'C:/Users/x' }
+  const base = {
+    bashPath: 'B',
+    bridgePort: 4000,
+    token: 'tok',
+    homeDir: 'C:/Users/x',
+    repo: { owner: 'o', name: 'api' }
+  }
 
   it('buildLocalTerminal sets bridge env', () => {
     const t = buildLocalTerminal({ ...base, path: 'D:/a' })
@@ -138,10 +145,10 @@ describe('buildLocalTerminal', () => {
     expect(t.args).toEqual(['--login', '-i'])
     expect(t.env).toMatchObject({
       GIT_CONFIG_COUNT: '3',
-      GIT_CONFIG_KEY_0: 'url.http://127.0.0.1:4000/s/tok/.insteadOf',
-      GIT_CONFIG_VALUE_0: 'https://github.com/',
-      GIT_CONFIG_VALUE_1: 'git@github.com:',
-      GIT_CONFIG_VALUE_2: 'ssh://git@github.com/'
+      GIT_CONFIG_KEY_0: 'url.http://127.0.0.1:4000/s/tok/o/api.insteadOf',
+      GIT_CONFIG_VALUE_0: 'https://github.com/o/api',
+      GIT_CONFIG_VALUE_1: 'git@github.com:o/api',
+      GIT_CONFIG_VALUE_2: 'ssh://git@github.com/o/api'
     })
   })
 
@@ -168,7 +175,7 @@ describe('local host tabs', () => {
     expect(calls[0]).toEqual(['--login', '-i'])
     expect(opts[0].cwd).toBe('D:/develop/app')
     expect(opts[0].env?.GIT_CONFIG_KEY_0).toMatch(
-      /^url\.http:\/\/127\.0\.0\.1:4242\/s\/[A-Za-z0-9_-]{43}\/\.insteadOf$/
+      /^url\.http:\/\/127\.0\.0\.1:4242\/s\/[A-Za-z0-9_-]{43}\/o\/api\.insteadOf$/
     )
     expect(bridge.registerSession).toHaveBeenCalledOnce()
     ptys[0].dataCb(FORWARD_ERR)

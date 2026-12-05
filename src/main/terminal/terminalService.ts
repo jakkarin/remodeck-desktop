@@ -10,7 +10,7 @@ import { buildHostSshArgs } from '../docker/hostCommands'
 import { localPlatform, type LocalPlatform } from '../platform/localPlatform'
 import { buildLocalHostCommand, buildLocalTerminal } from './localCommand'
 import { uploadImage, type ImageExt } from './imageUpload'
-import { buildTerminalSshArgs, randomPort } from './sshCommand'
+import { buildTerminalSshArgs, randomPort, type BridgeRepo } from './sshCommand'
 
 export interface PtyLike {
   onData(cb: (d: string) => void): void
@@ -130,20 +130,21 @@ export class TerminalService extends EventEmitter {
     this.tabs.set(tabId, tab)
     bridge.registerSession({ token, sessionId, workspaceId, repo, tabLabel: label })
 
-    if (local) this.spawnLocal(tabId, tab, cwd)
-    else this.attempt(tabId, tab, host.sshHost, cwd, 1, new Set())
+    if (local) this.spawnLocal(tabId, tab, cwd, repo)
+    else this.attempt(tabId, tab, host.sshHost, cwd, repo, 1, new Set())
     return { tabId, label, hostId: ws.hostId }
   }
 
   /** Local workspace tab: one Git Bash, no tunnel and so no retry. */
-  private spawnLocal(tabId: string, tab: Tab, cwd: string): void {
+  private spawnLocal(tabId: string, tab: Tab, cwd: string, repo: BridgeRepo): void {
     const { deps } = this
     const t = buildLocalTerminal({
       bashPath: deps.bashPath ?? '',
       bridgePort: deps.bridgePort(),
       token: tab.token,
       path: cwd,
-      homeDir: deps.homeDir
+      homeDir: deps.homeDir,
+      repo
     })
     let pty: PtyLike
     try {
@@ -285,6 +286,7 @@ export class TerminalService extends EventEmitter {
     tab: Tab,
     sshHost: string,
     cwd: string,
+    repo: BridgeRepo,
     n: number,
     usedPorts: Set<number>
   ): void {
@@ -298,7 +300,8 @@ export class TerminalService extends EventEmitter {
       rport,
       bridgePort: deps.bridgePort(),
       token: tab.token,
-      path: cwd
+      path: cwd,
+      repo
     })
 
     let seen = ''
@@ -338,7 +341,7 @@ export class TerminalService extends EventEmitter {
       clearTimeout(timer)
       if (inWindow && n < MAX_ATTEMPTS && seen.includes(FORWARD_FAILED)) {
         this.emit('data', tabId, RETRY_NOTICE)
-        this.attempt(tabId, tab, sshHost, cwd, n + 1, usedPorts)
+        this.attempt(tabId, tab, sshHost, cwd, repo, n + 1, usedPorts)
         return
       }
       this.release(tabId, tab)
