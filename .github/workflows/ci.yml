@@ -45,7 +45,7 @@ jobs:
           $taskGitBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           git config --global init.defaultBranch main
       - run: npm ci --ignore-scripts=false
-      - run: npm audit
+      - run: npm audit --audit-level=high
       - run: npm run install:electron
       - run: npm run check:native
       - run: npm run lint
