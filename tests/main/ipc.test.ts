@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { IPC_CHANNELS, SEND_CHANNELS, type MainApi } from '../../src/shared/ipc'
 import { registerHandlers, type IpcMainLike } from '../../src/main/ipc/handlers'
 
@@ -60,7 +61,8 @@ function fakeApi(): MainApi {
       resize: vi.fn(),
       close: vi.fn(),
       pasteImage: fn(),
-      uploadImage: fn()
+      uploadImage: fn(),
+      copyText: vi.fn()
     },
     containers: {
       open: fn(),
@@ -117,6 +119,7 @@ describe('IPC contract', () => {
         IPC_CHANNELS.terminal.write,
         IPC_CHANNELS.terminal.resize,
         IPC_CHANNELS.terminal.close,
+        IPC_CHANNELS.terminal.copyText,
         IPC_CHANNELS.containers.watchStats,
         IPC_CHANNELS.approval.respond
       ].sort()
@@ -161,5 +164,22 @@ describe('IPC contract', () => {
     expect(() => registerHandlers(fakeIpcMain(), api as unknown as MainApi)).toThrow(
       'MainApi is missing gitTokens.list'
     )
+  })
+})
+
+describe('preload transport', () => {
+  it('uses send() for exactly the SEND_CHANNELS and invoke() for the rest', () => {
+    // A send() channel that main registers with handle() (or the reverse) is silently dropped.
+    const src = readFileSync('src/preload/index.ts', 'utf8')
+    const channel = (path: string): string =>
+      path
+        .split('.')
+        .reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], IPC_CHANNELS) as string
+    const used = (kind: string): string[] =>
+      [...src.matchAll(new RegExp(`\\b${kind}\\(C\\.([\\w.]+)\\)`, 'g'))]
+        .map((m) => channel(m[1]))
+        .sort()
+    expect(used('send')).toEqual([...SEND_CHANNELS].sort())
+    for (const c of used('invoke')) expect(SEND_CHANNELS.has(c)).toBe(false)
   })
 })

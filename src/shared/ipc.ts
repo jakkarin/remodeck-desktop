@@ -90,6 +90,8 @@ export interface RemodeckApi {
     pasteImage(tabId: string): Promise<string | null>
     /** Uploads image bytes (png/jpg/jpeg/gif/webp, max 10MB) to the tab's sandbox; resolves the remote path. */
     uploadImage(tabId: string, bytes: Uint8Array, ext: string): Promise<string>
+    /** Puts text on the system clipboard (OSC 52 copies from programs in the terminal). Max 10MB. */
+    copyText(text: string): void
   }
   containers: {
     /** Lists the host's containers and starts live updates; rejects with the probe detail when docker is unusable. */
@@ -207,7 +209,8 @@ export const IPC_CHANNELS = {
     resize: 'terminal:resize',
     close: 'terminal:close',
     pasteImage: 'terminal:pasteImage',
-    uploadImage: 'terminal:uploadImage'
+    uploadImage: 'terminal:uploadImage',
+    copyText: 'terminal:copyText'
   },
   containers: {
     open: 'containers:open',
@@ -256,6 +259,7 @@ export const SEND_CHANNELS: ReadonlySet<string> = new Set<string>([
   IPC_CHANNELS.terminal.write,
   IPC_CHANNELS.terminal.resize,
   IPC_CHANNELS.terminal.close,
+  IPC_CHANNELS.terminal.copyText,
   IPC_CHANNELS.containers.watchStats,
   IPC_CHANNELS.approval.respond
 ])
