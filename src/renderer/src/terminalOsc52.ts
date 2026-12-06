@@ -52,6 +52,23 @@ export function attachOsc52(
   return () => handler.dispose()
 }
 
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/g
+const HIDDEN = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu
+
+/**
+ * One-line preview of copied text for the copy notice, so the user sees what a program put on
+ * the clipboard before pasting it. Line breaks show as ⏎ (pasted into a shell, a line break runs
+ * the command); control and bidi characters, which could hide or reorder text, show as U+FFFD.
+ * Text longer than `max` characters is cut, with its full length added.
+ */
+export function copyPreview(text: string, max = 80): string {
+  const shown = Array.from(
+    text.replace(LINE_BREAK, '⏎').replace(/\t/g, ' ').replace(HIDDEN, '\ufffd')
+  )
+  if (shown.length <= max) return shown.join('')
+  return `${shown.slice(0, max - 1).join('')}… (${Array.from(text).length} characters)`
+}
+
 /** How long after the user's last key or click in a terminal it may copy. */
 export const OSC52_INPUT_WINDOW_MS = 5000
 

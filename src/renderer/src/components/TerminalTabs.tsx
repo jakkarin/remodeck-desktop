@@ -9,7 +9,7 @@ import { useAppState } from '../state'
 import { createBusyIndicator } from '../busyIndicator'
 import { attachClipboard, attachImageDrop } from '../terminalClipboard'
 import { attachThaiJoiner } from '../thaiJoiner'
-import { attachOsc52, createOsc52InputGate } from '../terminalOsc52'
+import { attachOsc52, copyPreview, createOsc52InputGate } from '../terminalOsc52'
 import { showToast } from '../toast'
 import { onTerminalOpened, openTerminal } from '../terminalEvents'
 import { cn } from 'cn'
@@ -65,8 +65,8 @@ function TerminalPane({
     let lastBlockedToast = -Infinity
     const detachOsc52 = attachOsc52(term, (text) => api.terminal.copyText(text), {
       allow: osc52Gate.allow,
-      onCopied: (text) =>
-        showToast('Copied from terminal', { message: `${text.length} characters` }),
+      // Shows what was copied, so a program swapping the clipboard is noticed before a paste.
+      onCopied: (text) => showToast('Copied from terminal', { message: copyPreview(text) }),
       onBlocked: () => {
         // A program may retry in a loop; one notice per tab every 30 s is enough.
         if (Date.now() - lastBlockedToast < 30_000) return

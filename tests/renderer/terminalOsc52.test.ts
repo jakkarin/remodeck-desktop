@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { attachOsc52, createOsc52InputGate, parseOsc52 } from '../../src/renderer/src/terminalOsc52'
+import {
+  attachOsc52,
+  copyPreview,
+  createOsc52InputGate,
+  parseOsc52
+} from '../../src/renderer/src/terminalOsc52'
 
 const b64 = (s: string): string => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 
@@ -142,5 +147,29 @@ describe('createOsc52InputGate', () => {
     gate.dispose()
     el.dispatchEvent(new KeyboardEvent('keydown'))
     expect(gate.allow()).toBe(false)
+  })
+})
+
+describe('copyPreview', () => {
+  it('shows short text as is, including Thai', () => {
+    expect(copyPreview('git status')).toBe('git status')
+    expect(copyPreview('สวัสดี')).toBe('สวัสดี')
+  })
+
+  it('marks line breaks, which run a command when pasted into a shell', () => {
+    expect(copyPreview('ls\n')).toBe('ls⏎')
+    expect(copyPreview('a\r\nb\rc\u2028d')).toBe('a⏎b⏎c⏎d')
+  })
+
+  it('marks control and bidi characters that could hide or reorder text', () => {
+    expect(copyPreview('a\tb')).toBe('a b')
+    expect(copyPreview('a\u001b[2Kb\u007f')).toBe('a\ufffd[2Kb\ufffd')
+    expect(copyPreview('x\u202Ey\u2066z')).toBe('x\ufffdy\ufffdz')
+  })
+
+  it('shortens long text and says how long it is', () => {
+    const long = 'x'.repeat(100)
+    expect(copyPreview(long, 10)).toBe('xxxxxxxxx… (100 characters)')
+    expect(copyPreview('🙂'.repeat(20), 10)).toBe('🙂'.repeat(9) + '… (20 characters)')
   })
 })
