@@ -259,6 +259,7 @@ export const SEND_CHANNELS: ReadonlySet<string> = new Set<string>([
   IPC_CHANNELS.terminal.write,
   IPC_CHANNELS.terminal.resize,
   IPC_CHANNELS.terminal.close,
+  IPC_CHANNELS.terminal.copyText,
   IPC_CHANNELS.containers.watchStats,
   IPC_CHANNELS.approval.respond
 ])
