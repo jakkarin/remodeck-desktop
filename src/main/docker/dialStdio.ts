@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { Duplex } from 'node:stream'
+import { SSH_BASE_ARGS } from '../proc/sshPath'
 
 /** Duplex over a child process: stdout is readable, stdin is writable. Destroying it kills the child. */
 export function spawnDuplex(cmd: string, args: string[]): Duplex {
@@ -50,6 +51,7 @@ export function spawnDuplex(cmd: string, args: string[]): Duplex {
 
 export function sshDialArgs(sshHost: string): string[] {
   return [
+    ...SSH_BASE_ARGS,
     '-o',
     'BatchMode=yes',
     '-o',

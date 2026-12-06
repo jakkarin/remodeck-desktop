@@ -38,6 +38,6 @@ describe('HostGit', () => {
   it('sets non-interactive env', () => {
     const { env } = new HostGit({ sshPath: 'C:/x/ssh.exe' })
     expect(env.GIT_TERMINAL_PROMPT).toBe('0')
-    expect(env.GIT_SSH_COMMAND).toBe('"C:/x/ssh.exe" -o BatchMode=yes -o ConnectTimeout=10')
+    expect(env.GIT_SSH_COMMAND).toBe('"C:/x/ssh.exe" -a -x -o BatchMode=yes -o ConnectTimeout=10')
   })
 })
