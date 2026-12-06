@@ -5,6 +5,22 @@ a public release or installer has been published.
 
 ## Unreleased
 
+## 0.1.4 - 2026-12-07
+
+Security update. Installers remain unsigned, and the macOS build is not notarized.
+
+- Fix Thai characters going missing in the terminal on Windows (for example "สวัสดี" showing as
+  "วสดี" in Claude Code). remodeck now uses the ConPTY bundled with node-pty, which handles Thai
+  vowels and tone marks.
+- Add a Thai monospace font (Tlwg Typewriter) to the terminal, so Thai text lines up in columns.
+- Copy from Claude Code, opencode, tmux and vim over SSH (OSC 52). Copies are accepted only right
+  after you type or click in the terminal, and each copy shows a notice with what was copied.
+  Remote programs cannot read your clipboard.
+- SSH agent and X11 forwarding are now always off, even if `~/.ssh/config` enables them.
+- The Git Bridge token no longer appears on the remote command line, where other users on the
+  host could see it in the process list.
+- On Windows, ssh is run from its full path instead of being looked up in the working directory.
+
 ## 0.1.3 - 2026-12-06
 
 Installers remain unsigned, and the macOS build is not notarized.
