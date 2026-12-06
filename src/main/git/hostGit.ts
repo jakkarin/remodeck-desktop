@@ -12,6 +12,27 @@ export class GitError extends Error {
   }
 }
 
+// Run auto gc/maintenance in the foreground: a detached one outlives our command and the mirror
+// lock, and on Windows its open pack files make deleting or rebuilding the mirror fail.
+const FOREGROUND_MAINTENANCE: [string, string][] = [
+  ['gc.autoDetach', 'false'],
+  ['maintenance.autoDetach', 'false']
+]
+
+/** Appends config entries via GIT_CONFIG_COUNT/KEY_n/VALUE_n, after any the parent env set. */
+export function configEnv(
+  base: Record<string, string | undefined>,
+  entries: [string, string][]
+): Record<string, string> {
+  const start = Number.parseInt(base.GIT_CONFIG_COUNT ?? '', 10) || 0
+  const env: Record<string, string> = { GIT_CONFIG_COUNT: String(start + entries.length) }
+  entries.forEach(([key, value], i) => {
+    env[`GIT_CONFIG_KEY_${start + i}`] = key
+    env[`GIT_CONFIG_VALUE_${start + i}`] = value
+  })
+  return env
+}
+
 export class HostGit {
   private readonly gitPath: string
   readonly env: Record<string, string>
@@ -21,7 +42,8 @@ export class HostGit {
     const sshPath = opts.sshPath ?? resolveSshPath()
     this.env = {
       GIT_TERMINAL_PROMPT: '0',
-      GIT_SSH_COMMAND: `"${sshPath}" -o BatchMode=yes -o ConnectTimeout=10`
+      GIT_SSH_COMMAND: `"${sshPath}" -o BatchMode=yes -o ConnectTimeout=10`,
+      ...configEnv(process.env, FOREGROUND_MAINTENANCE)
     }
   }
 

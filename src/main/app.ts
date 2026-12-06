@@ -446,12 +446,23 @@ export async function createApp(opts: {
         const mirrorPath = store.mirrorPath(repo)
         // Close its terminals first: revokes their bridge/approval sessions and marks the tabs closed.
         term.closeAllForWorkspace(id)
-        // Best effort: a stale remote in the mirror is harmless and fixed by Rebuild mirror.
-        if (fs.existsSync(mirrorPath))
+        const last = !store.config.workspaces.some((w) => w.repoId === repo.id && w.id !== id)
+        if (last && deleteMirrorIfLast) {
+          // Delete the mirror before dropping the record: if it fails, the workspace stays
+          // listed so the user can retry, instead of leaving an orphaned mirror behind.
+          try {
+            await mirror.delete(mirrorPath)
+          } catch (err) {
+            throw new Error(
+              `Could not delete the mirror, so the workspace was not removed: ${err instanceof Error ? err.message : String(err)}`,
+              { cause: err }
+            )
+          }
+        } else if (fs.existsSync(mirrorPath)) {
+          // Best effort: a stale remote in the mirror is harmless and fixed by Rebuild mirror.
           await mirror.removeWorkspace(mirrorPath, id).catch(() => undefined)
+        }
         store.removeWorkspace(id)
-        const last = !store.config.workspaces.some((w) => w.repoId === repo.id)
-        if (last && deleteMirrorIfLast) await mirror.delete(mirrorPath)
       },
       sync: async (id) => {
         sync.clearRewritten(id)
