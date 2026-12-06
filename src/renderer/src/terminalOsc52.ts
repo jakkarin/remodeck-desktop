@@ -55,15 +55,37 @@ export function attachOsc52(
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/g
 const HIDDEN = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu
 
+/** Runs of one character at least this long are shown as `c×n`. */
+const MIN_RUN = 10
+
+/**
+ * Shortens runs of one character, such as a TUI's ─── rule line picked up by a mouse selection.
+ * Space runs show as ␣×n, so padding cannot push the rest of the text past the cut. Each
+ * shortened run is one item, so the cut never separates it from its count.
+ */
+function collapseRuns(chars: string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i < chars.length;) {
+    let end = i + 1
+    while (end < chars.length && chars[end] === chars[i]) end++
+    const n = end - i
+    if (n >= MIN_RUN) out.push(`${chars[i] === ' ' ? '␣' : chars[i]}×${n}`)
+    else out.push(...chars.slice(i, end))
+    i = end
+  }
+  return out
+}
+
 /**
  * One-line preview of copied text for the copy notice, so the user sees what a program put on
  * the clipboard before pasting it. Line breaks show as ⏎ (pasted into a shell, a line break runs
- * the command); control and bidi characters, which could hide or reorder text, show as U+FFFD.
- * Text longer than `max` characters is cut, with its full length added.
+ * the command); control and bidi characters, which could hide or reorder text, show as U+FFFD;
+ * long runs of one character are shortened. Text longer than `max` items is cut, with its full
+ * length added.
  */
 export function copyPreview(text: string, max = 80): string {
-  const shown = Array.from(
-    text.replace(LINE_BREAK, '⏎').replace(/\t/g, ' ').replace(HIDDEN, '\ufffd')
+  const shown = collapseRuns(
+    Array.from(text.replace(LINE_BREAK, '⏎').replace(/\t/g, ' ').replace(HIDDEN, '\ufffd'))
   )
   if (shown.length <= max) return shown.join('')
   return `${shown.slice(0, max - 1).join('')}… (${Array.from(text).length} characters)`
