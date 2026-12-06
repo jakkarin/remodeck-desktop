@@ -33,6 +33,8 @@ vi.mock('@xterm/xterm', () => ({
     getSelection = vi.fn(() => '')
     clearSelection = vi.fn()
     paste = vi.fn()
+    registerCharacterJoiner = vi.fn(() => 0)
+    deregisterCharacterJoiner = vi.fn()
     dispose = vi.fn()
   }
 }))

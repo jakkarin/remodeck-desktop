@@ -8,6 +8,7 @@ import { api, errorMessage } from '../api'
 import { useAppState } from '../state'
 import { createBusyIndicator } from '../busyIndicator'
 import { attachClipboard, attachImageDrop } from '../terminalClipboard'
+import { attachThaiJoiner } from '../thaiJoiner'
 import { onTerminalOpened, openTerminal } from '../terminalEvents'
 import { cn } from 'cn'
 import { Button } from './ui/button'
@@ -45,6 +46,8 @@ function TerminalPane({
         getComputedStyle(document.documentElement).getPropertyValue('--font-terminal').trim() ||
         undefined,
       cursorBlink: true,
+      // registerCharacterJoiner (Thai rendering, see thaiJoiner.ts) is a proposed API
+      allowProposedApi: true,
       theme: readTheme()
     })
     const unwatch = watchColorScheme(() => {
@@ -55,6 +58,7 @@ function TerminalPane({
     termRef.current = term
     term.loadAddon(fit)
     term.open(host.current!)
+    const detachThai = attachThaiJoiner(term)
     const busy = createBusyIndicator(setUploading)
     const onBusy = (): (() => void) => busy.begin()
     const detachClipboard = attachClipboard(term, host.current!, undefined, {
@@ -87,6 +91,7 @@ function TerminalPane({
       unwatch()
       detachClipboard()
       detachDrop()
+      detachThai()
       busy.dispose()
       register(tabId, null)
       onData.dispose()
