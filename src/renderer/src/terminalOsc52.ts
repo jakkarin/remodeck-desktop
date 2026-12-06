@@ -20,21 +20,65 @@ export function parseOsc52(data: string): string | null {
   }
 }
 
+export type Osc52Options = {
+  /** Checked for each copy; when false the copy is dropped and onBlocked is called. */
+  allow?: () => boolean
+  onCopied?: (text: string) => void
+  onBlocked?: () => void
+}
+
 /**
  * Lets programs in the terminal (Claude Code, opencode, tmux, vim over SSH) copy to the local
  * clipboard with OSC 52, which xterm.js ignores without a handler. Write only: read requests are
  * never answered. `copy` should not need window focus (the app uses Electron's main-process
- * clipboard), since a remote program may copy while the window is in the background.
- * Returns a disposer.
+ * clipboard). Returns a disposer.
  */
 export function attachOsc52(
   term: { parser: Pick<Terminal['parser'], 'registerOscHandler'> },
-  copy: (text: string) => void
+  copy: (text: string) => void,
+  opts: Osc52Options = {}
 ): () => void {
   const handler: IDisposable = term.parser.registerOscHandler(52, (data) => {
     const text = parseOsc52(data)
-    if (text) copy(text)
+    if (!text) return true
+    if (opts.allow && !opts.allow()) {
+      opts.onBlocked?.()
+      return true
+    }
+    copy(text)
+    opts.onCopied?.(text)
     return true
   })
   return () => handler.dispose()
+}
+
+/** How long after the user's last key or click in a terminal it may copy. */
+export const OSC52_INPUT_WINDOW_MS = 5000
+
+/**
+ * Allows OSC 52 only while the window is focused and shortly after the user pressed a key or a
+ * mouse button in `el`, so a program on the remote host cannot silently replace the clipboard
+ * (e.g. swap in a command just before the user pastes it into a local shell). Claude Code's
+ * /copy and its mouse selection both follow user input. DOM events are used rather than xterm's
+ * onData, which also fires for automatic replies that the remote can trigger (e.g. DA queries).
+ */
+export function createOsc52InputGate(
+  el: HTMLElement,
+  opts: { windowMs?: number; now?: () => number; hasFocus?: () => boolean } = {}
+): { allow: () => boolean; dispose: () => void } {
+  const windowMs = opts.windowMs ?? OSC52_INPUT_WINDOW_MS
+  const now = opts.now ?? Date.now
+  const hasFocus = opts.hasFocus ?? (() => document.hasFocus())
+  let last = -Infinity
+  const mark = (): void => {
+    last = now()
+  }
+  const events = ['keydown', 'mousedown', 'mouseup'] as const
+  for (const e of events) el.addEventListener(e, mark, true)
+  return {
+    allow: () => hasFocus() && now() - last <= windowMs,
+    dispose: () => {
+      for (const e of events) el.removeEventListener(e, mark, true)
+    }
+  }
 }

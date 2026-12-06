@@ -9,7 +9,8 @@ import { useAppState } from '../state'
 import { createBusyIndicator } from '../busyIndicator'
 import { attachClipboard, attachImageDrop } from '../terminalClipboard'
 import { attachThaiJoiner } from '../thaiJoiner'
-import { attachOsc52 } from '../terminalOsc52'
+import { attachOsc52, createOsc52InputGate } from '../terminalOsc52'
+import { showToast } from '../toast'
 import { onTerminalOpened, openTerminal } from '../terminalEvents'
 import { cn } from 'cn'
 import { Button } from './ui/button'
@@ -60,7 +61,22 @@ function TerminalPane({
     term.loadAddon(fit)
     term.open(host.current!)
     const detachThai = attachThaiJoiner(term)
-    const detachOsc52 = attachOsc52(term, (text) => api.terminal.copyText(text))
+    const osc52Gate = createOsc52InputGate(host.current!)
+    let lastBlockedToast = -Infinity
+    const detachOsc52 = attachOsc52(term, (text) => api.terminal.copyText(text), {
+      allow: osc52Gate.allow,
+      onCopied: (text) =>
+        showToast('Copied from terminal', { message: `${text.length} characters` }),
+      onBlocked: () => {
+        // A program may retry in a loop; one notice per tab every 30 s is enough.
+        if (Date.now() - lastBlockedToast < 30_000) return
+        lastBlockedToast = Date.now()
+        showToast('Blocked a clipboard write from the terminal', {
+          tone: 'error',
+          message: 'Programs can copy only right after you type or click in the terminal.'
+        })
+      }
+    })
     const busy = createBusyIndicator(setUploading)
     const onBusy = (): (() => void) => busy.begin()
     const detachClipboard = attachClipboard(term, host.current!, undefined, {
@@ -95,6 +111,7 @@ function TerminalPane({
       detachDrop()
       detachThai()
       detachOsc52()
+      osc52Gate.dispose()
       busy.dispose()
       register(tabId, null)
       onData.dispose()

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { attachOsc52, parseOsc52 } from '../../src/renderer/src/terminalOsc52'
+import { attachOsc52, createOsc52InputGate, parseOsc52 } from '../../src/renderer/src/terminalOsc52'
 
 const b64 = (s: string): string => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 
@@ -62,5 +62,85 @@ describe('attachOsc52', () => {
     const { detach, dispose } = setup()
     detach()
     expect(dispose).toHaveBeenCalled()
+  })
+})
+
+describe('attachOsc52 with a gate', () => {
+  const run = (allowed: boolean) => {
+    let handler: (data: string) => boolean = () => false
+    const registerOscHandler = vi.fn((_: number, cb: (data: string) => boolean) => {
+      handler = cb
+      return { dispose: vi.fn() }
+    })
+    const copy = vi.fn()
+    const onCopied = vi.fn()
+    const onBlocked = vi.fn()
+    attachOsc52({ parser: { registerOscHandler } }, copy, {
+      allow: () => allowed,
+      onCopied,
+      onBlocked
+    })
+    handler('c;' + b64('x'))
+    return { copy, onCopied, onBlocked }
+  }
+
+  it('copies and reports when allowed', () => {
+    const r = run(true)
+    expect(r.copy).toHaveBeenCalledWith('x')
+    expect(r.onCopied).toHaveBeenCalledWith('x')
+    expect(r.onBlocked).not.toHaveBeenCalled()
+  })
+
+  it('drops the copy and reports when not allowed', () => {
+    const r = run(false)
+    expect(r.copy).not.toHaveBeenCalled()
+    expect(r.onCopied).not.toHaveBeenCalled()
+    expect(r.onBlocked).toHaveBeenCalledOnce()
+  })
+})
+
+describe('createOsc52InputGate', () => {
+  const setupGate = (focused = true) => {
+    const el = document.createElement('div')
+    const child = document.createElement('textarea')
+    el.appendChild(child)
+    let t = 1_000_000
+    const gate = createOsc52InputGate(el, { windowMs: 5000, now: () => t, hasFocus: () => focused })
+    return { el, child, gate, tick: (ms: number) => (t += ms) }
+  }
+
+  it('blocks until the user presses a key or a mouse button', () => {
+    const { child, gate } = setupGate()
+    expect(gate.allow()).toBe(false)
+    child.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }))
+    expect(gate.allow()).toBe(true)
+  })
+
+  it('counts mouse buttons, e.g. a selection in a TUI', () => {
+    const { el, gate } = setupGate()
+    el.dispatchEvent(new MouseEvent('mouseup'))
+    expect(gate.allow()).toBe(true)
+  })
+
+  it('expires after the input window', () => {
+    const { el, gate, tick } = setupGate()
+    el.dispatchEvent(new KeyboardEvent('keydown'))
+    tick(5000)
+    expect(gate.allow()).toBe(true)
+    tick(1)
+    expect(gate.allow()).toBe(false)
+  })
+
+  it('blocks while the window is not focused', () => {
+    const { el, gate } = setupGate(false)
+    el.dispatchEvent(new KeyboardEvent('keydown'))
+    expect(gate.allow()).toBe(false)
+  })
+
+  it('stops listening after dispose', () => {
+    const { el, gate } = setupGate()
+    gate.dispose()
+    el.dispatchEvent(new KeyboardEvent('keydown'))
+    expect(gate.allow()).toBe(false)
   })
 })
