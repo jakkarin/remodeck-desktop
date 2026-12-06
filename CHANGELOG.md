@@ -5,6 +5,17 @@ a public release or installer has been published.
 
 ## Unreleased
 
+## 0.1.3 - 2026-12-06
+
+Installers remain unsigned, and the macOS build is not notarized.
+
+- Fix Thai text in the terminal: vowels and tone marks now render attached to their consonant
+  (for example "ไม่ได้" no longer shows as "ไ ม่ได้"), and columns stay aligned.
+- Fix cloning other GitHub repositories (such as a Claude Code plugin marketplace) from a remodeck
+  terminal failing with 403. Only the session's own repository is now routed through the bridge.
+- Update build tooling dependencies flagged by `npm audit`, including the critical cross-spawn
+  advisories.
+
 ## 0.1.2 - 2026-10-28
 
 Security update. Installers remain unsigned, and the macOS build is not notarized.
