@@ -12,6 +12,8 @@ const posixOnly = it.skipIf(process.platform === 'win32')
 describe('SshTarget', () => {
   it('sshExecArgs', () => {
     expect(sshExecArgs('box')).toEqual([
+      '-a',
+      '-x',
       '-o',
       'BatchMode=yes',
       '-o',

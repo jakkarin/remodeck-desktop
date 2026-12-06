@@ -11,6 +11,8 @@ afterEach(() => {
 describe('sshDialArgs', () => {
   it('pins the keepalive options and the dial-stdio command', () => {
     expect(sshDialArgs('box')).toEqual([
+      '-a',
+      '-x',
       '-o',
       'BatchMode=yes',
       '-o',
