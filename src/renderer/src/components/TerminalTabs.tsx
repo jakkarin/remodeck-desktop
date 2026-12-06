@@ -9,6 +9,7 @@ import { useAppState } from '../state'
 import { createBusyIndicator } from '../busyIndicator'
 import { attachClipboard, attachImageDrop } from '../terminalClipboard'
 import { attachThaiJoiner } from '../thaiJoiner'
+import { attachOsc52 } from '../terminalOsc52'
 import { onTerminalOpened, openTerminal } from '../terminalEvents'
 import { cn } from 'cn'
 import { Button } from './ui/button'
@@ -59,6 +60,7 @@ function TerminalPane({
     term.loadAddon(fit)
     term.open(host.current!)
     const detachThai = attachThaiJoiner(term)
+    const detachOsc52 = attachOsc52(term, (text) => api.terminal.copyText(text))
     const busy = createBusyIndicator(setUploading)
     const onBusy = (): (() => void) => busy.begin()
     const detachClipboard = attachClipboard(term, host.current!, undefined, {
@@ -92,6 +94,7 @@ function TerminalPane({
       detachClipboard()
       detachDrop()
       detachThai()
+      detachOsc52()
       busy.dispose()
       register(tabId, null)
       onData.dispose()

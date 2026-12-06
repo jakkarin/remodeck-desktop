@@ -60,7 +60,8 @@ function fakeApi(): MainApi {
       resize: vi.fn(),
       close: vi.fn(),
       pasteImage: fn(),
-      uploadImage: fn()
+      uploadImage: fn(),
+      copyText: vi.fn()
     },
     containers: {
       open: fn(),

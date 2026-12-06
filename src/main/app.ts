@@ -71,6 +71,8 @@ export function parseHostPatch(patch: unknown): { label?: string; protected?: bo
   return { label: patch.label, protected: patch.protected }
 }
 const CONTAINER_ACTIONS: readonly string[] = ['start', 'stop', 'restart', 'remove']
+/** Largest OSC 52 copy accepted from a terminal (xterm.js caps OSC payloads at 10MB too). */
+const MAX_COPY_CHARS = 10_000_000
 
 function isTerminalRequest(r: unknown): r is HostTerminalRequest {
   if (!isPlainObject(r)) return false
@@ -540,6 +542,11 @@ export async function createApp(opts: {
         if (bytes.length === 0) throw new Error('Image is empty')
         if (bytes.length > MAX_IMAGE_BYTES) throw new Error('Image exceeds 10MB')
         return term.uploadImage(tabId, bytes, e as ImageExt)
+      },
+      copyText: (text) => {
+        // Main-process clipboard: unlike navigator.clipboard it works while the window is unfocused.
+        if (typeof text !== 'string' || text.length === 0 || text.length > MAX_COPY_CHARS) return
+        clipboard.writeText(text).catch(() => {})
       }
     },
     containers: containersApi({

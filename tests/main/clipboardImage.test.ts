@@ -5,13 +5,14 @@ import { join } from 'node:path'
 import { createApp } from '../../src/main/app'
 import { TerminalService } from '../../src/main/terminal/terminalService'
 
-const { readClipboard, decodeImage } = vi.hoisted(() => ({
+const { readClipboard, writeClipboardText, decodeImage } = vi.hoisted(() => ({
   readClipboard: vi.fn(),
+  writeClipboardText: vi.fn(async () => {}),
   decodeImage: vi.fn()
 }))
 
 vi.mock('electron', () => ({
-  clipboard: { read: readClipboard },
+  clipboard: { read: readClipboard, writeText: writeClipboardText },
   nativeImage: { createFromBuffer: decodeImage },
   Notification: class {
     static isSupported(): boolean {
@@ -97,5 +98,32 @@ describe('terminal clipboard images with Electron 44', () => {
 
     await expect(app.api.terminal.pasteImage('tab')).rejects.toThrow('clipboard unavailable')
     expect(upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('terminal OSC 52 copy', () => {
+  let app: Awaited<ReturnType<typeof createApp>>
+  let dataDir: string
+
+  beforeAll(async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'remodeck-copy-'))
+    app = await createApp({ dataDir, window: () => null })
+  })
+  afterAll(async () => {
+    await app?.dispose()
+    if (dataDir) rmSync(dataDir, { recursive: true, force: true })
+  })
+  beforeEach(() => writeClipboardText.mockClear())
+
+  it('writes text to the system clipboard', () => {
+    app.api.terminal.copyText('สวัสดี copied')
+    expect(writeClipboardText).toHaveBeenCalledWith('สวัสดี copied')
+  })
+
+  it('ignores empty, oversized and non-string input', () => {
+    app.api.terminal.copyText('')
+    app.api.terminal.copyText('x'.repeat(10_000_001))
+    app.api.terminal.copyText(42 as unknown as string)
+    expect(writeClipboardText).not.toHaveBeenCalled()
   })
 })
