@@ -72,7 +72,12 @@ export function nodePtySpawner(): PtySpawner {
       cols: opts.cols,
       rows: opts.rows,
       cwd: opts.cwd,
-      env: opts.env ?? (process.env as Record<string, string>)
+      env: opts.env ?? (process.env as Record<string, string>),
+      // Windows' inbox conhost has no grapheme-cluster support: it gives Thai vowels and tone
+      // marks (and other combining characters) their own cell, so TUIs such as Claude Code that
+      // redraw by cursor position lose characters ("สวัสดี" shows as "วสดี"). The OpenConsole
+      // that node-pty bundles measures text by grapheme cluster like xterm.js does.
+      useConptyDll: process.platform === 'win32'
     })
     return {
       onData: (cb) => void p.onData(cb),
