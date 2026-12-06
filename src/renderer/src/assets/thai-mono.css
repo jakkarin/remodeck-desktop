@@ -1,17 +1,18 @@
 /* Monospace Thai for the terminal. Latin fonts in --font-terminal have no Thai glyphs, so Thai
    otherwise falls back to a proportional system font. unicode-range keeps Latin on the primary
-   font. Tlwg Mono: GPL-2+ with font exception, see licenses/tlwg-mono-GPL-2.0-with-font-exception.txt */
+   font. Tlwg Typewriter (not Tlwg Mono, which draws vowels and tone marks over the
+   next character): GPL-2+ with font exception, see licenses/tlwg-typewriter-GPL-2.0-with-font-exception.txt */
 @font-face {
-  font-family: 'Tlwg Mono Thai';
-  src: url('./fonts/TlwgMono.otf') format('opentype');
+  font-family: 'Tlwg Typewriter Thai';
+  src: url('./fonts/TlwgTypewriter.otf') format('opentype');
   font-weight: 400;
   font-style: normal;
   unicode-range: U+0E00-0E7F;
 }
 
 @font-face {
-  font-family: 'Tlwg Mono Thai';
-  src: url('./fonts/TlwgMono-Bold.otf') format('opentype');
+  font-family: 'Tlwg Typewriter Thai';
+  src: url('./fonts/TlwgTypewriter-Bold.otf') format('opentype');
   font-weight: 700;
   font-style: normal;
   unicode-range: U+0E00-0E7F;

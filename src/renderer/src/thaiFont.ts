@@ -1,4 +1,4 @@
-export const THAI_TERMINAL_FONT = 'Tlwg Mono Thai'
+export const THAI_TERMINAL_FONT = 'Tlwg Typewriter Thai'
 
 /**
  * Loads the bundled Thai terminal font (see assets/thai-mono.css). Its unicode-range makes the
