@@ -35,6 +35,7 @@ vi.mock('@xterm/xterm', () => ({
     paste = vi.fn()
     registerCharacterJoiner = vi.fn(() => 0)
     deregisterCharacterJoiner = vi.fn()
+    parser = { registerOscHandler: vi.fn(() => ({ dispose: vi.fn() })) }
     dispose = vi.fn()
   }
 }))

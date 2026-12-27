@@ -32,8 +32,13 @@ For ordinary bugs and feature requests, use the issue templates instead.
   bridge push approval. Limit token scope, repository access and expiry; enforce remote GitHub rulesets
   independently. Removing the installation deletes its managed files but does not revoke an exposed
   token at GitHub. Rotate or revoke credentials at the provider when necessary.
+- **SSH forwarding:** every ssh remodeck starts disables agent and X11 forwarding (`-a -x`),
+  overriding `~/.ssh/config`, so the sandbox host cannot use this computer's SSH keys (for example to
+  push to GitHub around the bridge). Interactive `ssh` you run yourself is not affected.
 - **Shared Linux users:** other processes running as the terminal's Linux user can inspect its
-  environment and use its forwarded bridge while it is open. People sharing that user also share
+  environment and use its forwarded bridge while it is open. The bridge token is sent over the SSH
+  session's stdin into a user-only file (`~/.cache/remodeck/bridge`, mode 0600), never on a remote
+  command line, so other Linux users cannot read it from the process list. People sharing that user also share
   the optional token installation. Use separate Linux accounts when separate trust is required.
 - **This computer:** it is your Windows host, not an isolated sandbox. Programs running as your user
   may already access Git Credential Manager. Push approval covers terminals opened by remodeck and

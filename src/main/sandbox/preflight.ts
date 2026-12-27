@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { runProcess } from '../proc/run'
+import { SSH_BASE_ARGS } from '../proc/sshPath'
 
 /** Plain-bash script: prints exactly `git=<version or empty>` and `remotehttp=<1|0>`. */
 export const PREFLIGHT_SCRIPT = `v=$(git --version 2>/dev/null) || v=""
@@ -24,6 +25,7 @@ export async function checkRemoteForward(sshPath: string, sshHost: string): Prom
     const r = await runProcess(
       sshPath,
       [
+        ...SSH_BASE_ARGS,
         '-o',
         'BatchMode=yes',
         '-o',

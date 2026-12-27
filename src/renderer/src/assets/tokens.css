@@ -42,7 +42,7 @@
   --radius-lg: 12px;
   --font-ui: 'Geist Variable', 'Segoe UI', system-ui, sans-serif;
   --font-code: 'Geist Mono Variable', 'Cascadia Code', Consolas, ui-monospace, monospace;
-  --font-terminal: 'Cascadia Code', Consolas, ui-monospace, monospace;
+  --font-terminal: 'Cascadia Code', Consolas, 'Tlwg Typewriter Thai', ui-monospace, monospace;
   --text-xs: 11px;
   --text-sm: 12px;
   --text-base: 13px;

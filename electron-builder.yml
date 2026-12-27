@@ -11,6 +11,8 @@ files:
   - licenses/**/*
 asarUnpack:
   - resources/**
+  # node-pty loads conpty.dll and launches OpenConsole.exe from disk (useConptyDll on Windows).
+  - node_modules/node-pty/prebuilds/**
 win:
   executableName: remodeck
   icon: build/icon.ico

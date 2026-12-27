@@ -1,4 +1,5 @@
 import type { LocalPlatform } from '../platform/localPlatform'
+import { SSH_BASE_ARGS } from '../proc/sshPath'
 import { shQuote, shPath, validateSandboxPath } from '../sandbox/shell'
 import {
   CONTAINER_ID,
@@ -48,5 +49,5 @@ export function composeCommand(
 }
 
 export function buildHostSshArgs(sshHost: string, remoteCmd: string): string[] {
-  return ['-t', sshHost, remoteCmd]
+  return [...SSH_BASE_ARGS, '-t', sshHost, remoteCmd]
 }

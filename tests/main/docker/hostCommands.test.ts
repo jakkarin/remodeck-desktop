@@ -64,7 +64,7 @@ describe('hostCommands', () => {
     ).toThrow()
   })
   it('buildHostSshArgs', () => {
-    expect(buildHostSshArgs('box1', 'docker ps')).toEqual(['-t', 'box1', 'docker ps'])
+    expect(buildHostSshArgs('box1', 'docker ps')).toEqual(['-a', '-x', '-t', 'box1', 'docker ps'])
   })
 })
 

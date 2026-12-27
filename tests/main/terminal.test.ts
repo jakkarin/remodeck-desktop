@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { windowsPlatform } from '../../src/main/platform/localPlatform'
 import { buildLocalHostCommand, buildLocalTerminal } from '../../src/main/terminal/localCommand'
-import { buildTerminalSshArgs, randomPort } from '../../src/main/terminal/sshCommand'
+import {
+  bridgeTokenStageScript,
+  buildTerminalSshArgs,
+  randomPort
+} from '../../src/main/terminal/sshCommand'
 import { IDLE_MS, TerminalService, type PtyLike } from '../../src/main/terminal/terminalService'
 
 class FakePty implements PtyLike {
@@ -108,25 +112,55 @@ function setup(
 const rportOf = (args: string[]): string => args[args.indexOf('-R') + 1].split(':')[1]
 
 describe('buildTerminalSshArgs', () => {
+  const args = buildTerminalSshArgs({
+    sshHost: 'box1',
+    rport: 30000,
+    bridgePort: 4242,
+    tokenFile: 'f-1',
+    path: '~/repos/api',
+    repo: { owner: 'o', name: 'api' }
+  })
+
   it('builds exact ssh args', () => {
-    expect(
-      buildTerminalSshArgs({
-        sshHost: 'box1',
-        rport: 30000,
-        bridgePort: 4242,
-        token: 'tok',
-        path: '~/repos/api',
-        repo: { owner: 'o', name: 'api' }
-      })
-    ).toEqual([
+    const key = `'url.http://127.0.0.1:30000/s/'"$t"'/o/api.insteadOf'`
+    expect(args).toEqual([
+      '-a',
+      '-x',
       '-t',
       '-o',
       'ExitOnForwardFailure=yes',
       '-R',
       '127.0.0.1:30000:127.0.0.1:4242',
       'box1',
-      `cd "$HOME"/'repos/api' && export GIT_CONFIG_COUNT='3' GIT_CONFIG_KEY_0='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_0='https://github.com/o/api' GIT_CONFIG_KEY_1='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_1='git@github.com:o/api' GIT_CONFIG_KEY_2='url.http://127.0.0.1:30000/s/tok/o/api.insteadOf' GIT_CONFIG_VALUE_2='ssh://git@github.com/o/api' && exec "$SHELL" -l`
+      `t=$(cat "$HOME"/'.cache/remodeck/bridge/f-1' 2>/dev/null); [ -n "$t" ] || { echo 'remodeck: bridge token not found' >&2; exit 1; }; cd "$HOME"/'repos/api' && export GIT_CONFIG_COUNT='3' GIT_CONFIG_KEY_0=${key} GIT_CONFIG_VALUE_0='https://github.com/o/api' GIT_CONFIG_KEY_1=${key} GIT_CONFIG_VALUE_1='git@github.com:o/api' GIT_CONFIG_KEY_2=${key} GIT_CONFIG_VALUE_2='ssh://git@github.com/o/api' && exec "$SHELL" -l`
     ])
+  })
+
+  it('rejects token file names that are not plain', () => {
+    expect(() =>
+      buildTerminalSshArgs({
+        sshHost: 'box1',
+        rport: 1,
+        bridgePort: 2,
+        tokenFile: "x'; rm -rf ~",
+        path: '/a',
+        repo: { owner: 'o', name: 'api' }
+      })
+    ).toThrow('Invalid token file name')
+  })
+})
+
+describe('bridgeTokenStageScript', () => {
+  it('writes the token to a user-only file', () => {
+    const script = bridgeTokenStageScript('f-1', 'tok_-A9')
+    expect(script).toContain('umask 077')
+    expect(script).toContain('chmod 700 "$d"')
+    expect(script).toContain(`printf '%s' 'tok_-A9' > "$d/f-1"`)
+  })
+
+  it('rejects unsafe names and tokens', () => {
+    expect(() => bridgeTokenStageScript('../x', 'tok')).toThrow('Invalid token file name')
+    expect(() => bridgeTokenStageScript('f', "to'k")).toThrow('Invalid bridge token')
   })
 })
 
@@ -236,6 +270,35 @@ describe('TerminalService', () => {
     expect(onData).toHaveBeenCalledWith(tabId, 'hello')
     ptys[0].dataCb('more')
     expect(onData).toHaveBeenLastCalledWith(tabId, 'more')
+  })
+
+  it('stages the bridge token over ssh stdin and keeps it out of the ssh args', async () => {
+    const { svc, calls, targetFor, bridge, spawn } = setup()
+    await svc.open('w1')
+    const token: string = bridge.registerSession.mock.calls[0][0].token
+    expect(targetFor).toHaveBeenCalledWith('h1')
+    const exec = targetFor.mock.results[0].value.exec
+    const script: string = exec.mock.calls[0][0]
+    expect(script).toContain(`'${token}'`)
+    expect(exec.mock.invocationCallOrder[0]).toBeLessThan(spawn.mock.invocationCallOrder[0])
+    const file = /"\$d\/([A-Za-z0-9-]+)"/.exec(script)![1]
+    expect(calls[0].join(' ')).not.toContain(token)
+    expect(calls[0][calls[0].length - 1]).toContain(`.cache/remodeck/bridge/${file}`)
+  })
+
+  it('fails open and releases the session when staging the token fails', async () => {
+    const { svc, targetFor, bridge, approval, spawn } = setup()
+    targetFor.mockImplementationOnce(() => ({
+      exec: vi.fn(async () => ({ code: 1, stdout: '', stderr: 'No space left on device' })),
+      gitUrl: () => ''
+    }))
+    await expect(svc.open('w1')).rejects.toThrow(
+      'Could not prepare the Git Bridge on the host: No space left on device'
+    )
+    const s = bridge.registerSession.mock.calls[0][0]
+    expect(bridge.revokeSession).toHaveBeenCalledWith(s.token)
+    expect(approval.revokeSession).toHaveBeenCalledWith(s.sessionId)
+    expect(spawn).not.toHaveBeenCalled()
   })
 
   it('retries on remote port forwarding failure with different ports', async () => {
@@ -528,7 +591,7 @@ describe('TerminalService.uploadImage', () => {
       const { svc, calls, bridge } = setup()
       const r = svc.openHost('h1', 'docker ps', 'logs')
       expect(r).toEqual({ tabId: expect.any(String), label: 'logs', hostId: 'h1' })
-      expect(calls[0]).toEqual(['-t', 'box1', 'docker ps'])
+      expect(calls[0]).toEqual(['-a', '-x', '-t', 'box1', 'docker ps'])
       expect(bridge.registerSession).not.toHaveBeenCalled()
     })
 

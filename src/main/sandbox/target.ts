@@ -1,4 +1,5 @@
 import { runProcess, type ProcResult } from '../proc/run'
+import { SSH_BASE_ARGS } from '../proc/sshPath'
 import { localPlatform, type LocalPlatform } from '../platform/localPlatform'
 
 export interface SandboxTarget {
@@ -7,7 +8,7 @@ export interface SandboxTarget {
 }
 
 export function sshExecArgs(sshHost: string): string[] {
-  return ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', sshHost, 'bash', '-s']
+  return [...SSH_BASE_ARGS, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', sshHost, 'bash', '-s']
 }
 
 /** A real sandbox host reached over ssh; the script is piped to `bash -s`. */

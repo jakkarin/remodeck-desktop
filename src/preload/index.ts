@@ -52,7 +52,8 @@ const remodeck: RemodeckApi = {
     resize: send(C.terminal.resize),
     close: send(C.terminal.close),
     pasteImage: invoke(C.terminal.pasteImage),
-    uploadImage: invoke(C.terminal.uploadImage)
+    uploadImage: invoke(C.terminal.uploadImage),
+    copyText: send(C.terminal.copyText)
   },
   containers: {
     open: invoke(C.containers.open),

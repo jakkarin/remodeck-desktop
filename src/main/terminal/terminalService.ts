@@ -10,7 +10,12 @@ import { buildHostSshArgs } from '../docker/hostCommands'
 import { localPlatform, type LocalPlatform } from '../platform/localPlatform'
 import { buildLocalHostCommand, buildLocalTerminal } from './localCommand'
 import { uploadImage, type ImageExt } from './imageUpload'
-import { buildTerminalSshArgs, randomPort, type BridgeRepo } from './sshCommand'
+import {
+  bridgeTokenStageScript,
+  buildTerminalSshArgs,
+  randomPort,
+  type BridgeRepo
+} from './sshCommand'
 
 export interface PtyLike {
   onData(cb: (d: string) => void): void
@@ -72,7 +77,12 @@ export function nodePtySpawner(): PtySpawner {
       cols: opts.cols,
       rows: opts.rows,
       cwd: opts.cwd,
-      env: opts.env ?? (process.env as Record<string, string>)
+      env: opts.env ?? (process.env as Record<string, string>),
+      // Windows' inbox conhost has no grapheme-cluster support: it gives Thai vowels and tone
+      // marks (and other combining characters) their own cell, so TUIs such as Claude Code that
+      // redraw by cursor position lose characters ("สวัสดี" shows as "วสดี"). The OpenConsole
+      // that node-pty bundles measures text by grapheme cluster like xterm.js does.
+      useConptyDll: process.platform === 'win32'
     })
     return {
       onData: (cb) => void p.onData(cb),
@@ -130,9 +140,31 @@ export class TerminalService extends EventEmitter {
     this.tabs.set(tabId, tab)
     bridge.registerSession({ token, sessionId, workspaceId, repo, tabLabel: label })
 
-    if (local) this.spawnLocal(tabId, tab, cwd, repo)
-    else this.attempt(tabId, tab, host.sshHost, cwd, repo, 1, new Set())
+    if (local) {
+      this.spawnLocal(tabId, tab, cwd, repo)
+      return { tabId, label, hostId: ws.hostId }
+    }
+    const tokenFile = crypto.randomUUID()
+    try {
+      await this.stageToken(ws.hostId, tokenFile, token)
+    } catch (err) {
+      this.release(tabId, tab)
+      throw err
+    }
+    // Closed while the token was being staged.
+    if (this.tabs.get(tabId) !== tab) throw new Error('Terminal closed')
+    this.attempt(tabId, tab, host.sshHost, cwd, repo, tokenFile, 1, new Set())
     return { tabId, label, hostId: ws.hostId }
+  }
+
+  /** Writes the bridge token to a user-only file on the host, over ssh stdin (never argv). */
+  private async stageToken(hostId: string, file: string, token: string): Promise<void> {
+    const r = await this.deps.targetFor(hostId).exec(bridgeTokenStageScript(file, token))
+    if (r.code !== 0) {
+      throw new Error(
+        `Could not prepare the Git Bridge on the host: ${r.stderr.trim() || `exit ${r.code}`}`
+      )
+    }
   }
 
   /** Local workspace tab: one Git Bash, no tunnel and so no retry. */
@@ -287,6 +319,7 @@ export class TerminalService extends EventEmitter {
     sshHost: string,
     cwd: string,
     repo: BridgeRepo,
+    tokenFile: string,
     n: number,
     usedPorts: Set<number>
   ): void {
@@ -299,7 +332,7 @@ export class TerminalService extends EventEmitter {
       sshHost,
       rport,
       bridgePort: deps.bridgePort(),
-      token: tab.token,
+      tokenFile,
       path: cwd,
       repo
     })
@@ -341,7 +374,7 @@ export class TerminalService extends EventEmitter {
       clearTimeout(timer)
       if (inWindow && n < MAX_ATTEMPTS && seen.includes(FORWARD_FAILED)) {
         this.emit('data', tabId, RETRY_NOTICE)
-        this.attempt(tabId, tab, sshHost, cwd, repo, n + 1, usedPorts)
+        this.attempt(tabId, tab, sshHost, cwd, repo, tokenFile, n + 1, usedPorts)
         return
       }
       this.release(tabId, tab)

@@ -1,5 +1,5 @@
 import { runProcess, type ProcResult } from '../proc/run'
-import { resolveSshPath } from '../proc/sshPath'
+import { SSH_BASE_ARGS, resolveSshPath } from '../proc/sshPath'
 
 export class GitError extends Error {
   constructor(
@@ -42,7 +42,7 @@ export class HostGit {
     const sshPath = opts.sshPath ?? resolveSshPath()
     this.env = {
       GIT_TERMINAL_PROMPT: '0',
-      GIT_SSH_COMMAND: `"${sshPath}" -o BatchMode=yes -o ConnectTimeout=10`,
+      GIT_SSH_COMMAND: `"${sshPath}" ${SSH_BASE_ARGS.join(' ')} -o BatchMode=yes -o ConnectTimeout=10`,
       ...configEnv(process.env, FOREGROUND_MAINTENANCE)
     }
   }
