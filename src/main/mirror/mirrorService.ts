@@ -5,7 +5,8 @@ import type { HostGit } from '../git/hostGit'
 import { withLock } from '../git/lock'
 
 // Windows can briefly hold handles on pack files (AV, indexers): retry instead of failing.
-const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const
+// Node backs off linearly (retryDelay * attempt), so this waits up to ~11 s in total.
+const RM_OPTS = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 } as const
 
 const ORIGIN_REFSPECS = ['+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*']
 
